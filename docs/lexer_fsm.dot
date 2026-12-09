@@ -1,0 +1,35 @@
+// Диаграмма состояний с действиями лексического анализатора (вариант 221122)
+// dot -Tpng lexer_fsm.dot -o lexer_fsm.png
+digraph lexer {
+    rankdir=LR;
+    node [shape=circle, fontname="Times New Roman"];
+    edge [fontname="Times New Roman", fontsize=10];
+    V [shape=doublecircle]; ER [shape=doublecircle];
+    NM [shape=box, label="NM\n(табл. чисел)"]; M [shape=box, label="M1..M7"];
+    start [shape=point]; start -> H;
+    H -> H   [label="пробел, таб, \\n / gc"];
+    H -> V   [label="EOF"];
+    H -> ID  [label="буква / nill, add, gc"];
+    ID -> ID [label="буква, цифра / add, gc"];
+    ID -> H  [label="иное / look(TW)≠0: out(1,k);\nиначе put(TI), out(4,k)"];
+    H -> NM  [label="цифра, «.» / nill, add, gc"];
+    NM -> NM [label="add, gc"];
+    NM -> H  [label="граница / translate, put(TN), out(3,k)"];
+    NM -> ER [label="нет перехода"];
+    H -> C1  [label="«/» / nill, gc"];
+    C1 -> C2 [label="«*» / gc"];
+    C1 -> H  [label="иное / out(2,«/»)"];
+    C2 -> C2 [label="иное / gc"];
+    C2 -> C3 [label="«*» / gc"];
+    C3 -> C3 [label="«*» / gc"];
+    C3 -> C2 [label="иное / gc"];
+    C3 -> H  [label="«/» / gc"];
+    C2 -> ER [label="EOF"];
+    C3 -> ER [label="EOF"];
+    H -> M   [label="< > ! = : & | / nill, add, gc"];
+    M -> H   [label="пара: gc, out(2,k);\nодин из < > ! : out(2,k)"];
+    M -> ER  [label="одиночные = & |"];
+    H -> OG  [label="иной символ / nill, add"];
+    OG -> H  [label="look(TL)≠0 / out(2,k), gc"];
+    OG -> ER [label="look(TL)=0"];
+}

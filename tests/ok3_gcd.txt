@@ -1,0 +1,16 @@
+/* Программа 3: наибольший общий делитель (алгоритм Евклида
+   вычитанием). Цикл while, вложенные if-else, begin ... end. */
+{
+  m, k, steps : %;
+  done : $;
+  readln m, k;
+  done := false;
+  steps := 0;
+  while (!done) begin
+    steps := steps + 1;
+    if (m > k) m := m - k
+    else if (k > m) k := k - m
+    else done := true
+  end;
+  writeln m, steps;
+}

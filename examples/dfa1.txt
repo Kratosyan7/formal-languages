@@ -1,0 +1,36 @@
+# ПР2, пример 1. ДКА из ПР1 (пример 1: содержит "ac" или кончается на "bb"),
+# к которому добавлены недостижимые состояния I и J.
+states:   A B C D E F G H I J
+alphabet: a b c
+start:    A
+final:    D E F G H J
+A a -> B
+A b -> C
+A c -> A
+B a -> B
+B b -> C
+B c -> D
+C a -> B
+C b -> E
+C c -> A
+D a -> F
+D b -> G
+D c -> D
+E a -> B
+E b -> E
+E c -> A
+F a -> F
+F b -> G
+F c -> D
+G a -> F
+G b -> H
+G c -> D
+H a -> F
+H b -> H
+H c -> D
+I a -> J        # в I и J нельзя попасть из A
+I b -> A
+I c -> I
+J a -> J
+J b -> J
+J c -> D

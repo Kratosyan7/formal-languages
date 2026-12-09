@@ -1,0 +1,37 @@
+# ДКА, построенный pr1.py
+# A = {p0}
+# B = {p0, p1}
+# C = {p0, p3}
+# D = {p0, p2}
+# E = {p0, p3, p4}
+# F = {p0, p1, p2}
+# G = {p0, p2, p3}
+# H = {p0, p2, p3, p4}
+states: A B C D E F G H
+alphabet: a b c
+start: A
+final: D E F G H
+A a -> B
+A b -> C
+A c -> A
+B a -> B
+B b -> C
+B c -> D
+C a -> B
+C b -> E
+C c -> A
+D a -> F
+D b -> G
+D c -> D
+E a -> B
+E b -> E
+E c -> A
+F a -> F
+F b -> G
+F c -> D
+G a -> F
+G b -> H
+G c -> D
+H a -> F
+H b -> H
+H c -> D
