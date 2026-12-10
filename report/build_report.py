@@ -5,6 +5,7 @@
 
 Запуск (нужен python-docx):
     python report/build_report.py --template "../Титульный лист.docx"
+Получаются три файла: Отчет_ПР1, Отчет_ПР2, Отчет_ПР3-4.
 """
 
 import argparse
@@ -860,24 +861,37 @@ FACT   -> ID <checkid> | NUM <inst(тип числа)> | (true | false) <inst($)
         "образует распознаватель модельного языка.")
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--template", default=os.path.join(ROOT, "..", "Титульный лист.docx"))
-    parser.add_argument("--out", default=os.path.join(HERE, "Отчет_ПР1-4_Мирзоян.docx"))
-    args = parser.parse_args()
+# Отчёты сдаются раздельно: ПР1, ПР2 и общий ПР3-4 (лексер и парсер — один распознаватель)
+REPORTS = [
+    ("Отчет_ПР1_Мирзоян.docx", [(1, work1)]),
+    ("Отчет_ПР2_Мирзоян.docx", [(2, work2)]),
+    ("Отчет_ПР3-4_Мирзоян.docx", [(3, work3), (4, work4)]),
+]
 
-    doc = load_template(args.template)
+
+def build(template, out_path, works):
+    """Один отчёт: титульный лист из шаблона + выбранные работы.
+    Номера таблиц, рисунков и листингов — по номеру работы (Таблица 3.1, Листинг 4.2)."""
+    doc = load_template(template)
     fill_title(doc)
     setup_heading_styles(doc)
     report = Report(doc)
-    work1(report)
-    work2(report)
-    work3(report)
-    work4(report)
+    for number, work in works:
+        report.section = number - 1      # h1 внутри work увеличит до number
+        work(report)
     doc.core_properties.author = STUDENT
     doc.core_properties.title = "Отчёт о выполнении практических работ по ТФЯ"
-    doc.save(args.out)
-    print("Отчёт сохранён:", args.out)
+    doc.save(out_path)
+    print("Отчёт сохранён:", out_path)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--template", default=os.path.join(ROOT, "..", "Титульный лист.docx"))
+    parser.add_argument("--out-dir", default=HERE)
+    args = parser.parse_args()
+    for name, works in REPORTS:
+        build(args.template, os.path.join(args.out_dir, name), works)
 
 
 if __name__ == "__main__":
