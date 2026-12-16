@@ -1,0 +1,14 @@
+{ Проверка числа на простоту перебором делителей.
+  Остаток от деления p на d равен p min (p div d) mult d }
+program var
+  p, d : int;
+  prime : bool;
+begin
+  read(p);
+  prime as p GE 2;
+  d as 2;
+  while prime and (d mult d LE p) do [
+    if p min (p div d) mult d EQ 0 then prime as false : d as d plus 1
+  ];
+  if ~prime then write(p, false) else write(p, true)
+end.

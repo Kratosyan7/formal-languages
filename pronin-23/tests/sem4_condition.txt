@@ -1,0 +1,5 @@
+program var n : int;
+begin
+  read(n);
+  while n min 1 do n as n min 1
+end.

@@ -1,0 +1,11 @@
+{ Несколько семантических ошибок в одной программе }
+program var
+  a : int;
+  x : float;
+  f : bool;
+begin
+  f as a and true;
+  f as ~a;
+  for x as 1 to 10 do write(x);
+  if a then z as 1
+end.

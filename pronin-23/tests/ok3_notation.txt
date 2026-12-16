@@ -1,0 +1,18 @@
+{ Все формы записи чисел и все операции }
+program var
+  a, b, c, h : int;
+  x, y : float;
+  same, ok : bool;
+begin
+  a as 1101b;                  { 13 }
+  b as 75o min 0Ah;            { 61 - 10 }
+  c as 20D div 3 mult 2;
+  h as 1E5H;                   { 16-ричное, а не порядок }
+  x as 1E5 plus .25;
+  y as 6.02e+2 min 4E-1 plus a;
+  same as (a NE b) or (c EQ h) and ~(x LT y);
+  ok as same EQ true;
+  [ write(a, b, c, h)
+
+    write(x, y) : write(same, ok) ]
+end.

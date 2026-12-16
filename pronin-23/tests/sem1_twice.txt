@@ -1,0 +1,6 @@
+program var
+  a, b : int;
+  x, a : float;
+begin
+  b as 1
+end.

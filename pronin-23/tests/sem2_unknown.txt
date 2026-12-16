@@ -1,0 +1,6 @@
+program var a : int;
+begin
+  read(a);
+  summa as a plus 10;
+  write(summa)
+end.

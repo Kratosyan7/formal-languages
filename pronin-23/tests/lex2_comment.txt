@@ -1,0 +1,7 @@
+program var a : int;
+begin
+  read(a);
+  { комментарий начат,
+    но не закончен
+  write(a)
+end.

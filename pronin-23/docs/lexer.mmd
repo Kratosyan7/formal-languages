@@ -1,0 +1,76 @@
+stateDiagram-v2
+    direction LR
+    [*] --> H
+    H --> H: space / gc
+    H --> H: nl / eol, gc
+    H --> ID: буква / new, add, gc
+    H --> D2: 0-1 / new, add, gc
+    H --> D8: 2-7 / new, add, gc
+    H --> D10: 8-9 / new, add, gc
+    H --> PT: . / new, add, gc
+    H --> COM: #123; / new, gc
+    H --> H: sign / new, add, sign, gc
+    H --> V: eof
+    ID --> ID: буква, цифра / add, gc
+    ID --> H: граница или . / word
+    COM --> COM: не #125; / gc
+    COM --> H: #125; / gc
+    PT --> FR: цифра / add, gc
+    PT --> H: не цифра / sign
+    D2 --> D2: 0-1 / add, gc
+    D2 --> D8: 2-7 / add, gc
+    D2 --> D10: 8-9 / add, gc
+    D2 --> S2: B / add, gc
+    D8 --> D8: 0-1 2-7 / add, gc
+    D8 --> D10: 8-9 / add, gc
+    D8 --> HX: B / add, gc
+    D10 --> D10: цифра / add, gc
+    D10 --> HX: B / add, gc
+    D2 --> S8: O / add, gc
+    D2 --> S10: D / add, gc
+    D2 --> EH: E / add, gc
+    D2 --> HX: ACF / add, gc
+    D2 --> S16: H / add, gc
+    D2 --> PD: . / add, gc
+    D2 --> H: граница / int10
+    D8 --> S8: O / add, gc
+    D8 --> S10: D / add, gc
+    D8 --> EH: E / add, gc
+    D8 --> HX: ACF / add, gc
+    D8 --> S16: H / add, gc
+    D8 --> PD: . / add, gc
+    D8 --> H: граница / int10
+    D10 --> S10: D / add, gc
+    D10 --> EH: E / add, gc
+    D10 --> HX: ACF / add, gc
+    D10 --> S16: H / add, gc
+    D10 --> PD: . / add, gc
+    D10 --> H: граница / int10
+    S2 --> HX: 16-ричная цифра / add, gc
+    S2 --> S16: H / add, gc
+    S2 --> H: граница / int2
+    S8 --> H: граница / int8
+    S10 --> HX: 16-ричная цифра / add, gc
+    S10 --> S16: H / add, gc
+    S10 --> H: граница / int10
+    S16 --> H: граница / int16
+    HX --> HX: 16-ричная цифра / add, gc
+    HX --> S16: H / add, gc
+    EH --> EN: цифра / add, gc
+    EH --> XS: +- / add, gc
+    EH --> HX: B D E ACF / add, gc
+    EH --> S16: H / add, gc
+    EN --> EN: цифра / add, gc
+    EN --> HX: B D E ACF / add, gc
+    EN --> S16: H / add, gc
+    EN --> H: граница / real
+    PD --> FR: цифра / add, gc
+    FR --> FR: цифра / add, gc
+    FR --> EX: E / add, gc
+    FR --> H: граница / real
+    EX --> XS: +- / add, gc
+    EX --> XP: цифра / add, gc
+    XS --> XP: цифра / add, gc
+    XP --> XP: цифра / add, gc
+    XP --> H: граница / real
+    V --> [*]

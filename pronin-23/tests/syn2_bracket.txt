@@ -1,0 +1,8 @@
+program var k, s : int;
+begin
+  s as 0;
+  for k as 1 to 10 do [
+    s as s plus k
+    write(s);
+  write(k)
+end.

@@ -1,0 +1,15 @@
+{ Сумма квадратов чисел от 1 до n и их среднее значение }
+program var
+  n, i, total : int;
+  mean : float;
+begin
+  read(n);
+  total as 0;
+  for i as 1 to n do
+    total as total plus i mult i;
+  if n GT 0 then [
+    mean as total div (n mult 1.0)
+    write(total, mean)
+  ] else
+    write(0)
+end.

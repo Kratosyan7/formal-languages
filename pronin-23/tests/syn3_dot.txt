@@ -1,0 +1,5 @@
+program var a : int;
+begin
+  a as (2 plus 3) mult 4;
+  write(a)
+end

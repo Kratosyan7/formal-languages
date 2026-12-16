@@ -1,0 +1,5 @@
+program var a : int;
+begin
+  read(a);
+  if a GT 0 write(a)
+end.

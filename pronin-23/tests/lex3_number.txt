@@ -1,0 +1,5 @@
+program var a, b : int;
+begin
+  a as 1011B;
+  b as 1021B
+end.

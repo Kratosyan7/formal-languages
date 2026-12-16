@@ -1,0 +1,5 @@
+program var a : int;
+begin
+  a as 5;
+  a = a plus 1
+end.

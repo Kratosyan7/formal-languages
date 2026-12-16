@@ -1,0 +1,7 @@
+program var
+  a : int;
+  x : float;
+begin
+  x as 7;                { int -> float допустимо }
+  a as x div 2
+end.
