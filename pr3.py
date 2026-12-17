@@ -11,23 +11,35 @@
 Запуск:  python pr3.py program.txt
 """
 
+# sys нужен, чтобы прочитать имя файла из командной строки и завершить программу
 import sys
+# namedtuple — «кортеж с именованными полями»: короткий способ описать запись лексемы
 from collections import namedtuple
 
+# Номера четырёх таблиц. Первое число пары (n, k) — это как раз один из них
 TW, TL, TN, TI = 1, 2, 3, 4
+# Имена таблиц по их номерам (для печати)
 TABLE_NAMES = {TW: "TW", TL: "TL", TN: "TN", TI: "TI"}
 
 # Таблица служебных слов
+# Порядок важен: номер слова в списке (с 1) — это k в паре (1, k).
+# Например, begin = (1,1), end = (1,2), if = (1,3) и т. д.
 KEYWORDS = ["begin", "end", "if", "else", "for", "to", "step", "next",
             "while", "readln", "writeln", "true", "false"]
 
 # Таблица ограничителей: скобки программы, разделители, операции, типы
+# Тоже по порядку: "{" = (2,1), "}" = (2,2), ";" = (2,3) ...
+# "%", "!" и "$" в конце — это обозначения типов: целый, действительный, логический
 DELIMITERS = ["{", "}", ";", ",", ":", ":=", "(", ")",
               "+", "-", "||", "*", "/", "&&", "!",
               "!=", "==", "<", "<=", ">", ">=", "%", "$"]
 
 EOF = "\0"  # признак конца текста
+# (символ с кодом 0 в обычном тексте не встречается, поэтому им удобно
+#  обозначать «символы кончились»)
 
+# Одна лексема: номер таблицы, номер в таблице, сам текст и номер строки,
+# где лексема началась (строка нужна для сообщений об ошибках в ПР4)
 Token = namedtuple("Token", "table index text line")
 
 
@@ -35,41 +47,51 @@ class LexicalError(Exception):
     """Лексическая ошибка с номером строки."""
 
     def __init__(self, line, message):
+        # Собираем готовый текст сообщения, например
+        # "Лексическая ошибка (строка 5): недопустимый символ '#'"
         super().__init__(f"Лексическая ошибка (строка {line}): {message}")
+        # Номер строки запоминаем отдельно — вдруг понадобится
         self.line = line
 
 
 # ---------- Классы символов (без регулярных выражений) ----------
 
 def is_letter(ch):
+    # Буква — если символ лежит между 'a' и 'z' или между 'A' и 'Z'
+    # (символы сравниваются по их кодам, буквы в таблице кодов идут подряд)
     return "a" <= ch <= "z" or "A" <= ch <= "Z"
 
 
 def is_digit(ch):
+    # Цифра — символ от '0' до '9'
     return "0" <= ch <= "9"
 
 
 def is_space(ch):
+    # «Пустые» символы: пробел, табуляция, перевод строки, возврат каретки.
+    # Они разделяют лексемы, но сами лексемами не являются
     return ch in (" ", "\t", "\n", "\r")
 
 
 def number_class(ch):
     """Класс символа для автомата распознавания чисел."""
+    # Автомату чисел не важен конкретный символ, важна его «группа».
+    # Эта функция и говорит, к какой группе относится символ.
     if ch in ("0", "1"):
-        return "01"
+        return "01"           # цифры, допустимые в двоичном числе
     if "2" <= ch <= "7":
-        return "27"
+        return "27"           # цифры, допустимые в восьмеричном (но не в двоичном)
     if ch in ("8", "9"):
-        return "89"
-    upper = ch.upper()
+        return "89"           # цифры только десятичного/шестнадцатеричного числа
+    upper = ch.upper()        # делаем букву заглавной, чтобы 'b' и 'B' считались одинаково
     if upper in ("B", "O", "D", "E", "H"):
-        return upper
+        return upper          # «особые» буквы: суффиксы систем счисления и E порядка
     if upper in ("A", "C", "F"):
         return "X"            # остальные шестнадцатеричные буквы
     if is_letter(ch):
         return "L"            # прочие буквы — в числе недопустимы
     if ch == ".":
-        return "."
+        return "."            # точка — начало дробной части
     if ch in ("+", "-"):
         return "S"            # знак порядка или граница числа
     return "END"              # любой другой символ — граница числа
@@ -79,24 +101,31 @@ def number_class(ch):
 # NUMBER_FSM[состояние][класс символа] -> следующее состояние.
 # Пара ("finish", вид) — число закончилось, символ не поглощается.
 # Отсутствие перехода — состояние ER (неверное число).
-DIGITS = ("01", "27", "89")
+DIGITS = ("01", "27", "89")          # все три группы цифр вместе = любая цифра 0..9
 HEX_LETTERS = ("B", "D", "E", "X")   # буквы, которые могут быть цифрами 16-ричного числа
 BORDER = ("S", "END")                # символы, на которых число заканчивается
 
 
 def row(*pairs):
     """Строка таблицы переходов из пар (классы символов, действие)."""
-    result = {}
-    for classes, action in pairs:
-        for symbol_class in classes:
-            result[symbol_class] = action
-    return result
+    # Помощник, чтобы не писать одно и то же действие для каждой группы отдельно.
+    # Например, row((("01", "27"), "N8")) даёт {"01": "N8", "27": "N8"}
+    result = {}                              # пустая строка таблицы
+    for classes, action in pairs:            # перебираем пары (группы символов, куда идти)
+        for symbol_class in classes:         # для каждой группы из пары
+            result[symbol_class] = action    # записываем переход
+    return result                            # готовая строка: группа -> куда идти
 
 
 def finish(kind):
+    # Особая отметка «число закончилось, его вид — kind».
+    # kind бывает: dec, decD, bin, oct, hex, real
     return ("finish", kind)
 
 
+# Сама таблица переходов автомата чисел.
+# Слева — состояние, справа — строка: «какая группа символа -> куда перейти».
+# Если нужной группы в строке нет — это ошибка (неверное число).
 NUMBER_FSM = {
     # только 0 и 1 — пока возможно любое число
     "N2": row((("01",), "N2"), (("27",), "N8"), (("89",), "N10"), (("B",), "NB"),
@@ -110,79 +139,92 @@ NUMBER_FSM = {
     "N10": row((DIGITS, "N10"), (("B", "X"), "N16"), (("D",), "ND"), (("E",), "NE"),
                (("H",), "NH"), ((".",), "P1"), (BORDER, finish("dec"))),
     # ...B — двоичное, если дальше граница
+    # (если после B идут ещё цифры, то B была цифрой 16-ричного числа -> N16)
     "NB": row((DIGITS + HEX_LETTERS, "N16"), (("H",), "NH"), (BORDER, finish("bin"))),
     # ...O — восьмеричное
+    # (после O может быть только конец числа)
     "NO": row((BORDER, finish("oct"))),
     # ...D — десятичное с суффиксом, если дальше граница
     "ND": row((DIGITS + HEX_LETTERS, "N16"), (("H",), "NH"), (BORDER, finish("decD"))),
     # шестнадцатеричные цифры — обязательно ждём H
+    # (здесь нет перехода по BORDER: закончить число без H нельзя -> ошибка)
     "N16": row((DIGITS + HEX_LETTERS, "N16"), (("H",), "NH")),
     # ...H — шестнадцатеричное
     "NH": row((BORDER, finish("hex"))),
     # цифры и E — порядок действительного или шестнадцатеричное
+    # (например, 12E5 — действительное, а 12EAH — шестнадцатеричное)
     "NE": row((DIGITS, "NED"), (HEX_LETTERS, "N16"), (("H",), "NH"), (("S",), "NES")),
+    # после E пришёл знак + или - : дальше обязательно цифра порядка
     "NES": row((DIGITS, "NESD")),
     # цифры E цифры — действительное, но ещё может стать шестнадцатеричным
     "NED": row((DIGITS, "NED"), (HEX_LETTERS, "N16"), (("H",), "NH"), (BORDER, finish("real"))),
+    # цифры E знак цифры — точно действительное (в 16-ричном знака быть не может)
     "NESD": row((DIGITS, "NESD"), (BORDER, finish("real"))),
     # точка и дробная часть
-    "P1": row((DIGITS, "P2")),
-    "P2": row((DIGITS, "P2"), (("E",), "PE"), (BORDER, finish("real"))),
-    "PE": row((DIGITS, "PED"), (("S",), "PES")),
-    "PES": row((DIGITS, "PED")),
-    "PED": row((DIGITS, "PED"), (BORDER, finish("real"))),
+    "P1": row((DIGITS, "P2")),                                              # после точки нужна цифра
+    "P2": row((DIGITS, "P2"), (("E",), "PE"), (BORDER, finish("real"))),   # цифры дробной части
+    "PE": row((DIGITS, "PED"), (("S",), "PES")),                           # E после дробной части
+    "PES": row((DIGITS, "PED")),                                           # E и знак: нужна цифра
+    "PED": row((DIGITS, "PED"), (BORDER, finish("real"))),                 # цифры порядка
 }
 
 
 def number_value(text, kind):
     """Перевод числа в десятичную систему (translate / convert из методички)."""
+    # Возвращает пару: (значение числа, его тип: "%" целый или "!" действительный).
+    # text[:-1] — текст без последнего символа, то есть без буквы-суффикса
     if kind == "bin":
-        return int(text[:-1], 2), "%"
+        return int(text[:-1], 2), "%"     # "101B" -> int("101", 2) = 5
     if kind == "oct":
-        return int(text[:-1], 8), "%"
+        return int(text[:-1], 8), "%"     # "17O"  -> int("17", 8) = 15
     if kind == "hex":
-        return int(text[:-1], 16), "%"
+        return int(text[:-1], 16), "%"    # "0FFH" -> int("0FF", 16) = 255
     if kind == "decD":
-        return int(text[:-1]), "%"
+        return int(text[:-1]), "%"        # "25D"  -> 25
     if kind == "dec":
-        return int(text), "%"
-    return float(text), "!"
+        return int(text), "%"             # "25"   -> 25 (суффикса нет, ничего не отрезаем)
+    return float(text), "!"               # всё остальное — действительное: "1.5E2" -> 150.0
 
 
 # ---------- Таблицы лексем ----------
 
 def new_tables():
     """TW и TL постоянные, TI и TN заполняются при анализе."""
+    # list(...) делает копию списка, чтобы случайно не испортить исходные KEYWORDS/DELIMITERS.
+    # TI (имена переменных) и TN (числа) в начале пустые
     return {TW: list(KEYWORDS), TL: list(DELIMITERS), TI: [], TN: []}
 
 
 def look(tables, table, text):
     """Номер лексемы в таблице (с 1) или 0, если её нет."""
-    items = tables[table]
-    for number, item in enumerate(items, start=1):
-        if item == text:
-            return number
-    return 0
+    # Процедура look из методички: ищет слово в таблице
+    items = tables[table]                                  # берём нужную таблицу
+    for number, item in enumerate(items, start=1):         # идём по ней, считая с 1
+        if item == text:                                   # нашли совпадение
+            return number                                  # возвращаем номер
+    return 0                                               # не нашли — возвращаем 0
 
 
 def put_identifier(tables, name):
     """Добавляет идентификатор в TI (если его там нет), возвращает номер."""
-    number = look(tables, TI, name)
-    if number == 0:
-        tables[TI].append(name)
-        number = len(tables[TI])
-    return number
+    # Процедура put из методички для таблицы идентификаторов
+    number = look(tables, TI, name)          # сначала ищем имя в TI
+    if number == 0:                          # если его там ещё нет,
+        tables[TI].append(name)              # дописываем в конец таблицы
+        number = len(tables[TI])             # его номер = новая длина таблицы
+    return number                            # одно и то же имя всегда получает один номер
 
 
 def put_number(tables, text, kind):
     """Добавляет число в TN. Одинаковые значения одного типа (10, 1010B, 0AH)
     хранятся одной записью."""
-    value, num_type = number_value(text, kind)
-    for number, entry in enumerate(tables[TN], start=1):
+    value, num_type = number_value(text, kind)                 # переводим в десятичное значение
+    for number, entry in enumerate(tables[TN], start=1):       # просматриваем уже записанные числа
         if entry["value"] == value and entry["type"] == num_type:
-            return number
+            return number                                      # такое число уже есть — его номер
+    # не нашли — добавляем новую запись: как было написано, значение, тип
     tables[TN].append({"text": text, "value": value, "type": num_type})
-    return len(tables[TN])
+    return len(tables[TN])                                     # номер новой записи
 
 
 # ---------- Сканер ----------
@@ -191,138 +233,159 @@ class Scanner:
     """Состояние автомата и действия диаграммы: gc, add, nill, out."""
 
     def __init__(self, text):
-        self.text = text
-        self.pos = 0
-        self.line = 1
+        self.text = text                      # весь текст программы
+        self.pos = 0                          # номер текущего символа в тексте (с 0)
+        self.line = 1                         # номер текущей строки (с 1)
         self.ch = text[0] if text else EOF   # CH — текущий символ
+        # (если текст пустой — сразу «конец текста»)
         self.buffer = ""                      # S — буфер лексемы
         self.start_line = 1                   # строка начала лексемы / комментария
-        self.tables = new_tables()
-        self.tokens = []
+        self.tables = new_tables()            # четыре таблицы TW, TL, TN, TI
+        self.tokens = []                      # сюда складываются найденные лексемы
 
     def gc(self):
         """Считать следующий символ в CH."""
-        if self.ch == "\n":
-            self.line += 1
-        self.pos += 1
+        if self.ch == "\n":                   # если уходим с символа перевода строки,
+            self.line += 1                    # значит, начинается следующая строка
+        self.pos += 1                         # сдвигаемся на один символ вперёд
+        # берём символ на новой позиции; если текст кончился — EOF
         self.ch = self.text[self.pos] if self.pos < len(self.text) else EOF
 
     def nill(self):
+        # nill: очистить буфер перед новой лексемой
         self.buffer = ""
+        # и запомнить, на какой строке лексема началась
         self.start_line = self.line
 
     def add(self):
+        # add: дописать текущий символ в конец буфера
         self.buffer += self.ch
 
     def out(self, table, index, text):
         """Записать лексему (n, k) в выходную последовательность."""
+        # out: добавляем лексему в общий список
         self.tokens.append(Token(table, index, text, self.start_line))
 
     def out_delimiter(self, text):
+        # Удобная обёртка: найти ограничитель в TL и сразу записать его лексему
         self.out(TL, look(self.tables, TL, text), text)
 
     def error(self, message, line=None):
+        # Переход в состояние ER: прерываем анализ с сообщением.
+        # Если строка не указана — берём текущую
         raise LexicalError(line or self.line, message)
 
 
 def state_h(sc):
     """H — начальное состояние: пропуск пробелов, выбор вида лексемы."""
-    ch = sc.ch
-    if is_space(ch):
-        sc.gc()
-        return "H"
-    if ch == EOF:
-        return "V"
-    sc.nill()
-    if is_letter(ch):
+    ch = sc.ch                        # текущий символ
+    if is_space(ch):                  # пробел или перевод строки — не лексема
+        sc.gc()                       # gc: пропускаем его, берём следующий символ
+        return "H"                    # и остаёмся в H
+    if ch == EOF:                     # текст закончился
+        return "V"                    # V — выход: анализ завершён успешно
+    sc.nill()                         # начинается новая лексема — очищаем буфер
+    if is_letter(ch):                 # буква — начало идентификатора или служебного слова
+        sc.add(); sc.gc()             # add: кладём букву в буфер; gc: следующий символ
+        return "ID"                   # переходим в состояние ID
+    if ch in ("0", "1"):              # 0 или 1 — число, пока может быть любым (даже двоичным)
+        sc.add(); sc.gc()             # запоминаем цифру, читаем дальше
+        return "N2"                   # состояние N2
+    if "2" <= ch <= "7":              # 2..7 — уже точно не двоичное
         sc.add(); sc.gc()
-        return "ID"
-    if ch in ("0", "1"):
+        return "N8"                   # состояние N8
+    if ch in ("8", "9"):              # 8 или 9 — не двоичное и не восьмеричное
         sc.add(); sc.gc()
-        return "N2"
-    if "2" <= ch <= "7":
+        return "N10"                  # состояние N10
+    if ch == ".":                     # точка — действительное число вида .5
         sc.add(); sc.gc()
-        return "N8"
-    if ch in ("8", "9"):
-        sc.add(); sc.gc()
-        return "N10"
-    if ch == ".":
-        sc.add(); sc.gc()
-        return "P1"
-    if ch == "/":
-        sc.gc()
-        return "C1"
+        return "P1"                   # P1: после точки ждём цифру
+    if ch == "/":                     # '/' — это или деление, или начало комментария /*
+        sc.gc()                       # в буфер не кладём, просто смотрим следующий символ
+        return "C1"                   # решать будем в C1
+    # Символы, с которых может начаться двухсимвольный ограничитель
+    # (<=, >=, !=, ==, :=, &&, ||). Для каждого — своё состояние M1..M7
     two_char_starts = {"<": "M1", ">": "M2", "!": "M3", "=": "M4", ":": "M5", "&": "M6", "|": "M7"}
-    if ch in two_char_starts:
-        sc.add(); sc.gc()
-        return two_char_starts[ch]
-    return "OG"
+    if ch in two_char_starts:         # текущий символ — один из них?
+        sc.add(); sc.gc()             # запоминаем его и смотрим следующий
+        return two_char_starts[ch]    # переходим в соответствующее состояние M1..M7
+    return "OG"                       # иначе — односимвольный ограничитель (или ошибка)
 
 
 def state_id(sc):
     """ID — накопление идентификатора, затем поиск в TW, иначе запись в TI."""
-    if is_letter(sc.ch) or is_digit(sc.ch):
-        sc.add(); sc.gc()
-        return "ID"
-    number = look(sc.tables, TW, sc.buffer)
-    if number:
-        sc.out(TW, number, sc.buffer)
-    else:
+    if is_letter(sc.ch) or is_digit(sc.ch):    # буквы и цифры продолжают слово
+        sc.add(); sc.gc()                       # дописываем символ, читаем следующий
+        return "ID"                             # остаёмся в ID
+    # Слово закончилось (пришёл пробел, скобка и т. п.)
+    number = look(sc.tables, TW, sc.buffer)     # это служебное слово? ищем в TW
+    if number:                                  # нашли (номер не 0)
+        sc.out(TW, number, sc.buffer)           # записываем лексему (1, номер)
+    else:                                       # не нашли — значит, это имя переменной
+        # put: кладём в TI (если ещё нет) и записываем лексему (4, номер)
         sc.out(TI, put_identifier(sc.tables, sc.buffer), sc.buffer)
-    return "H"
+    return "H"                                  # символ не съеден — разберём его из H
 
 
 def state_number(sc, state):
     """NM — один шаг автомата распознавания чисел по таблице NUMBER_FSM."""
+    # Смотрим в таблицу: строка = текущее состояние, столбец = группа текущего символа.
+    # .get(...) вернёт None, если такого перехода нет
     action = NUMBER_FSM[state].get(number_class(sc.ch))
     if isinstance(action, tuple):                 # число закончилось
-        kind = action[1]
+        kind = action[1]                          # вид числа: dec, bin, oct, hex, decD, real
+        # put: кладём число в TN и записываем лексему (3, номер)
         sc.out(TN, put_number(sc.tables, sc.buffer, kind), sc.buffer)
-        return "H"
+        return "H"                                # граничный символ разберём из H
     if action is None:                            # ER: дочитываем «хвост» для сообщения
+        # Дочитываем остаток «слова», чтобы показать в ошибке всё число целиком
         while is_letter(sc.ch) or is_digit(sc.ch) or sc.ch == ".":
             sc.add(); sc.gc()
+        # Если застряли в N16, подсказываем: не хватает буквы H в конце
         hint = " (шестнадцатеричное число должно оканчиваться на H)" if state == "N16" else ""
         sc.error(f"неверное число '{sc.buffer}'{hint}", sc.start_line)
-    sc.add(); sc.gc()
-    return action
+    # Обычный переход: символ подходит, поглощаем его
+    sc.add(); sc.gc()                             # дописываем в буфер, читаем следующий
+    return action                                 # новое состояние из таблицы
 
 
 def state_c1(sc):
     """C1 — прочитан '/': начало комментария или операция деления."""
-    if sc.ch == "*":
-        sc.gc()
-        return "C2"
-    sc.out_delimiter("/")
-    return "H"
+    if sc.ch == "*":                  # после '/' идёт '*' — это "/*", начало комментария
+        sc.gc()                       # пропускаем '*'
+        return "C2"                   # идём внутрь комментария
+    sc.out_delimiter("/")             # иначе это просто деление: лексема '/'
+    return "H"                        # текущий символ разберём из H
 
 
 def state_c2(sc):
     """C2 — внутри комментария /* ... */."""
-    if sc.ch == EOF:
+    if sc.ch == EOF:                  # текст кончился, а комментарий не закрыт
         sc.error("незакрытый комментарий /* ... */", sc.start_line)
-    if sc.ch == "*":
+    if sc.ch == "*":                  # звёздочка — может быть, это начало "*/"
         sc.gc()
-        return "C3"
-    sc.gc()
-    return "C2"
+        return "C3"                   # проверим в C3
+    sc.gc()                           # любой другой символ комментария просто пропускаем
+    return "C2"                       # и остаёмся внутри комментария
 
 
 def state_c3(sc):
     """C3 — внутри комментария после '*': ждём '/'."""
-    if sc.ch == EOF:
+    if sc.ch == EOF:                  # текст кончился внутри комментария — ошибка
         sc.error("незакрытый комментарий /* ... */", sc.start_line)
-    if sc.ch == "/":
-        sc.gc()
-        return "H"
-    if sc.ch == "*":
+    if sc.ch == "/":                  # получилось "*/" — комментарий закрыт
+        sc.gc()                       # пропускаем '/'
+        return "H"                    # возвращаемся в начальное состояние
+    if sc.ch == "*":                  # ещё одна звёздочка ("**") — снова ждём '/'
         sc.gc()
         return "C3"
-    sc.gc()
-    return "C2"
+    sc.gc()                           # другой символ — это был не конец комментария
+    return "C2"                       # возвращаемся внутрь комментария
 
 
 # Двухсимвольные ограничители: первый символ -> (второй символ, можно ли без второго)
+# Например, M1: '<' может стать "<=", а может остаться просто '<' (True).
+# M4: '=' обязан стать "==", одиночного '=' в языке нет (False).
 TWO_CHAR = {
     "M1": ("<", "=", True), "M2": (">", "=", True), "M3": ("!", "=", True),
     "M4": ("=", "=", False), "M5": (":", "=", True), "M6": ("&", "&", False),
@@ -332,57 +395,64 @@ TWO_CHAR = {
 
 def state_two_char(sc, state):
     """M1..M7 — ограничители из одного или двух символов (<=, :=, &&, ...)."""
+    # Достаём из таблицы: какой был первый символ, какой нужен второй,
+    # и можно ли обойтись одним первым символом
     first, second, single_ok = TWO_CHAR[state]
-    if sc.ch == second:
-        sc.gc()
-        sc.out_delimiter(first + second)
+    if sc.ch == second:                         # пришёл нужный второй символ
+        sc.gc()                                 # поглощаем его
+        sc.out_delimiter(first + second)        # записываем двухсимвольную лексему ("<=", ":=" ...)
         return "H"
-    if single_ok:
-        sc.out_delimiter(first)
-        return "H"
-    if first == "=":
+    if single_ok:                               # второго нет, но один символ тоже допустим
+        sc.out_delimiter(first)                 # записываем односимвольную лексему ('<', ':' ...)
+        return "H"                              # текущий символ разберём из H
+    # Сюда попадаем, если одиночный символ недопустим ('=', '&', '|') — ошибка
+    if first == "=":                            # для '=' даём более понятную подсказку
         sc.error("одиночный символ '=' (ожидалось '==' или ':=')")
     sc.error(f"одиночный символ '{first}' (ожидалось '{first}{second}')")
 
 
 def state_og(sc):
     """OG — односимвольный ограничитель: ищем в TL, иначе ошибка."""
-    number = look(sc.tables, TL, sc.ch)
-    if number == 0:
+    number = look(sc.tables, TL, sc.ch)         # ищем символ в таблице ограничителей
+    if number == 0:                             # нет такого — символ языку не принадлежит
         sc.error(f"недопустимый символ '{sc.ch}'")
-    sc.out(TL, number, sc.ch)
-    sc.gc()
-    return "H"
+    sc.out(TL, number, sc.ch)                   # записываем лексему (2, номер)
+    sc.gc()                                     # символ использован — берём следующий
+    return "H"                                  # и снова в начальное состояние
 
 
 def scan(text):
     """Главный цикл автомата: пока не V (выход) — переход по текущему символу.
     Возвращает (список лексем, таблицы). При ошибке — LexicalError (состояние ER)."""
-    sc = Scanner(text)
-    state = "H"
-    while state != "V":
+    sc = Scanner(text)                          # создаём сканер для этого текста
+    state = "H"                                 # автомат стартует из состояния H
+    while state != "V":                         # работаем, пока не дошли до выхода V
+        # По имени текущего состояния вызываем нужную функцию.
+        # Каждая функция делает один шаг и возвращает следующее состояние
         if state == "H":
-            state = state_h(sc)
+            state = state_h(sc)                 # начальное состояние
         elif state == "ID":
-            state = state_id(sc)
+            state = state_id(sc)                # идентификатор / служебное слово
         elif state in NUMBER_FSM:
-            state = state_number(sc, state)
+            state = state_number(sc, state)     # любое из состояний числа (N2, N8, P1, ...)
         elif state == "C1":
-            state = state_c1(sc)
+            state = state_c1(sc)                # после '/'
         elif state == "C2":
-            state = state_c2(sc)
+            state = state_c2(sc)                # внутри комментария
         elif state == "C3":
-            state = state_c3(sc)
+            state = state_c3(sc)                # внутри комментария после '*'
         elif state in TWO_CHAR:
-            state = state_two_char(sc, state)
+            state = state_two_char(sc, state)   # M1..M7: возможный двухсимвольный ограничитель
         elif state == "OG":
-            state = state_og(sc)
-    return sc.tokens, sc.tables
+            state = state_og(sc)                # односимвольный ограничитель
+    return sc.tokens, sc.tables                 # результат: список лексем и таблицы
 
 
 # ---------- Вывод ----------
 
 def format_number(entry):
+    # Красиво печатаем значение числа:
+    # действительное — в коротком виде (:g убирает лишние нули), целое — как есть
     value = entry["value"]
     return f"{value:g}" if isinstance(value, float) else str(value)
 
@@ -390,48 +460,54 @@ def format_number(entry):
 def print_tables(tables):
     """Печать всех четырёх таблиц лексем."""
     print("Таблица служебных слов TW (1):")
+    # Все слова в одну строку: "1) begin  2) end  3) if ..."
     print("  " + "  ".join(f"{i}) {w}" for i, w in enumerate(tables[TW], 1)))
     print("Таблица ограничителей TL (2):")
+    # Все ограничители в одну строку
     print("  " + "  ".join(f"{i}) {d}" for i, d in enumerate(tables[TL], 1)))
     print("Таблица чисел TN (3):")
-    for i, entry in enumerate(tables[TN], 1):
+    for i, entry in enumerate(tables[TN], 1):       # каждое число — отдельной строкой
+        # :<10 — выровнять по левому краю в поле шириной 10 символов
         print(f"  {i}) {entry['text']:<10} значение {format_number(entry):<10} тип {entry['type']}")
     print("Таблица идентификаторов TI (4):")
-    for i, name in enumerate(tables[TI], 1):
+    for i, name in enumerate(tables[TI], 1):        # каждое имя — отдельной строкой
         print(f"  {i}) {name}")
 
 
 def print_tokens(tokens):
     """Последовательность лексем (n, k), сгруппированная по строкам программы."""
-    current_line = None
-    parts = []
-    for token in tokens:
-        if token.line != current_line:
-            if parts:
+    current_line = None                 # строка программы, которую сейчас собираем
+    parts = []                          # пары (n,k) этой строки
+    for token in tokens:                # идём по всем лексемам
+        if token.line != current_line:  # лексема с новой строки программы
+            if parts:                   # если что-то уже накопили —
+                # печатаем накопленное: номер строки и её пары
                 print(f"  {current_line:>3}: " + " ".join(parts))
-            current_line, parts = token.line, []
-        parts.append(f"({token.table},{token.index})")
-    if parts:
+            current_line, parts = token.line, []   # начинаем копить новую строку
+        parts.append(f"({token.table},{token.index})")   # добавляем пару "(n,k)"
+    if parts:                           # после цикла печатаем последнюю строку
         print(f"  {current_line:>3}: " + " ".join(parts))
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) != 2:              # должен быть ровно один аргумент — имя файла
         print("Использование: python pr3.py program.txt")
-        sys.exit(2)
-    with open(sys.argv[1], encoding="utf-8") as file:
-        text = file.read()
+        sys.exit(2)                     # код 2 — неправильный запуск
+    with open(sys.argv[1], encoding="utf-8") as file:   # открываем файл с программой
+        text = file.read()              # читаем весь текст целиком
     try:
-        tokens, tables = scan(text)
-    except LexicalError as error:
-        print(error)
-        sys.exit(1)
+        tokens, tables = scan(text)     # запускаем лексический анализ
+    except LexicalError as error:       # если автомат попал в ER —
+        print(error)                    # печатаем сообщение об ошибке
+        sys.exit(1)                     # код 1 — в программе ошибка
     print(f"Лексический анализ завершён: {len(tokens)} лексем.\n")
     print("Лексемы (строка: пары (n,k)):")
-    print_tokens(tokens)
-    print()
-    print_tables(tables)
+    print_tokens(tokens)                # печатаем пары (n,k) по строкам
+    print()                             # пустая строка для красоты
+    print_tables(tables)                # печатаем все таблицы
 
 
+# Этот блок срабатывает, только если файл запущен напрямую (python pr3.py ...),
+# а не импортирован из pr4.py
 if __name__ == "__main__":
     main()
